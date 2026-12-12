@@ -15,9 +15,9 @@ export default function DemoPage() {
   return (
     <div className="flex min-h-full flex-col">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 pb-14 sm:px-6 sm:pt-10">
-        <div className="mb-8 grid gap-3 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-end lg:gap-10">
-          <h1 className="text-4xl leading-[1.1] font-bold tracking-tight sm:text-5xl">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-14 sm:px-6 sm:pt-8">
+        <div className="mb-6 grid gap-2 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)] lg:items-end lg:gap-10">
+          <h1 className="text-3xl leading-[1.1] font-bold tracking-tight sm:text-4xl">
             Sign, then listen
           </h1>
           <p className="max-w-[54ch] leading-relaxed text-mist">

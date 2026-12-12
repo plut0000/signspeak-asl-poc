@@ -104,6 +104,45 @@ npm run verify:gemini
 npm run verify:api
 ```
 
+## Run it on iPad or Mac
+
+SignSpeak is also an app. Recognition still runs on a SignSpeak server (the
+ONNX model and the Gemini key never ship inside the app), so first deploy the
+web app (Vercel works as-is) or run `npm run dev` on the Mac.
+
+**Quickest: install from Safari.** Open the server's `/demo` page in Safari,
+then use Share → **Add to Home Screen** on iPad or File → **Add to Dock** on a
+Mac (works on Intel Macs too). It opens full screen, straight to the camera.
+
+**Native app (Xcode, iPad + Apple silicon Mac).**
+
+```bash
+npm install
+npm run ios:sync      # copies the launcher and config into ios/
+npm run ios:open      # opens ios/App/App.xcodeproj in Xcode
+```
+
+In Xcode, pick your team under *Signing & Capabilities*, then run on an iPad,
+the iPad simulator, or **My Mac (Designed for iPad)**. On first launch the app
+asks for the server address and remembers it (use `localhost:43127` with
+`npm run dev` on the same Mac; the simulator has no camera, the Mac does).
+To change it later, tap **Change server** in the app's footer.
+
+To ship a build that always opens one server, bake the address in:
+
+```bash
+SIGNSPEAK_SERVER_URL=https://your-signspeak.vercel.app npm run ios:sync
+```
+
+Notes:
+
+- iPad apps need an `https` server, except `localhost` on the same Mac. A
+  plain `http://192.168…` address will not get camera access.
+- The camera permission text lives in `ios/App/App/Info.plist`.
+- `npm run icons` re-renders the app, PWA and launch-screen images from
+  `assets/app-icon.svg` (needs Playwright's Chromium).
+- Debug the web view from Safari → Develop → your iPad / Mac.
+
 ## Add a free Gemini API key
 
 Live Gemini cleanup / video fallback needs a Google AI Studio key. The key is
@@ -223,6 +262,10 @@ yellow mock banner appears and a sample sentence is returned.
 - `models/asl-citizen-bilstm100/` — earlier 100-class v2.1.3 RL weights (reference)
 - `models/asl-citizen-bilstm50/` — earlier 50-class v2.1.2 RL weights (reference)
 - `models/asl-citizen-bilstm20/` — earlier 20-class v2.1 RL weights (reference)
+- `ios/` — Xcode project for the iPad / Mac app (Capacitor 8)
+- `app-shell/` — the app's bundled launcher and offline page
+- `capacitor.config.ts` — app id, server URL, navigation rules
+- `src/app/manifest.ts` — installable web app (Add to Home Screen / Dock)
 - `PATCH_NOTES.md` — judge-facing notes (also shown on the landing and demo pages)
 
 No auth, no database, no paid text-to-speech. Browser Web Speech API handles

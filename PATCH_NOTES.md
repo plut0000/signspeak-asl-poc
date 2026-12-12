@@ -1,5 +1,32 @@
 # SignSpeak patch notes
 
+## Version 3.2 — SignSpeak on iPad and Mac
+
+The dedicated model (v3.0.1, 200-class RL BiLSTM) and the routing gates did
+not change. This release makes the studio work as an app and fixes the bugs
+that showed up on iPad and Safari.
+
+**App.** `ios/` is an Xcode project (Capacitor 8) for iPad. The same build runs
+on Apple silicon Macs as a "Designed for iPad" app. It opens your SignSpeak
+server (Vercel, or `npm run dev` on the same Mac), because recognition still
+runs on the server. A small bundled launcher asks for the server address once;
+`SIGNSPEAK_SERVER_URL` bakes one in instead. The web app is also installable:
+Add to Home Screen on iPad, Add to Dock on any Mac with Safari.
+
+**Fixes.**
+- Speech on iPad and Safari: the English arrived after the upload, outside the
+  tap, so Safari dropped it silently. Tapping Start signing now unlocks speech.
+- "The browser could not play speech" no longer appears when speech is simply
+  cancelled (Clear, Sign again, or a new translation).
+- If iPadOS ends the camera (app switch, cover closed, another app), the studio
+  says so and turns it back on when you return, instead of a frozen preview.
+
+**Studio.** A 3-second countdown (toggle, on by default) before recording;
+Space starts and stops signing on a Mac, Escape cancels the countdown; the
+screen stays awake while the camera is on; "This session" lists every
+translation with its own replay button; a shorter mock-mode note; larger
+touch targets on the switches; and the layout respects the iPad safe areas.
+
 ## Version 3.1.1 — Long clips reach Gemini; phrases are less brittle
 
 A real multi-sign webcam test after 3.1 could split into four pieces that

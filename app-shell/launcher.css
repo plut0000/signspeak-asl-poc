@@ -1,0 +1,70 @@
+:root {
+  --backdrop: #1d1b34;
+  --panel: #252342;
+  --rule: #3b3862;
+  --chalk: #f1eee6;
+  --mist: #aba7c9;
+  --signal: #f5a524;
+  --trace: #4fd6e6;
+  --record: #ff5d5d;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--backdrop);
+  color: var(--chalk);
+  font: 17px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  -webkit-user-select: none;
+  user-select: none;
+}
+main { width: min(30rem, 100%); }
+.mark { width: 64px; height: 64px; display: block; margin-bottom: 20px; }
+h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 8px; }
+p { margin: 0 0 16px; color: var(--mist); }
+p strong { color: var(--chalk); }
+form { margin-top: 28px; }
+label { display: block; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+input {
+  width: 100%;
+  font: inherit;
+  color: var(--chalk);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 14px 16px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+input:focus { outline: 2px solid var(--signal); outline-offset: 2px; }
+.hint { font-size: 14px; margin-top: 8px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px; align-items: center; }
+button {
+  font: inherit;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 13px 24px;
+  border: 0;
+  cursor: pointer;
+  min-height: 48px;
+}
+.primary { background: var(--signal); color: var(--backdrop); }
+.ghost { background: transparent; color: var(--chalk); border: 1px solid var(--rule); }
+button:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+.status {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 14px; padding: 14px 16px; margin-top: 24px;
+}
+.status.error { border-color: color-mix(in oklab, var(--record) 50%, transparent); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--trace); flex: none; }
+.error .dot { background: var(--record); }
+.status p { margin: 0; color: var(--chalk); word-break: break-all; }
+.spin { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+[hidden] { display: none !important; }

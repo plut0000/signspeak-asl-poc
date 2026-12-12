@@ -1,14 +1,15 @@
-export const DEMO_VERSION = "3.1.1";
+export const DEMO_VERSION = "3.2.0";
 
 export const PATCH_NOTES = {
   version: DEMO_VERSION,
-  title: "What's new in v3.1.1",
+  title: "What's new in v3.2",
   summary:
-    "Longer webcam clips now stay small enough to reach Gemini video, and a few signs in a row are less likely to be thrown away for one soft piece. One-word clips are unchanged.",
+    "SignSpeak now runs as an app on iPad and Mac, speaks reliably on Safari, and is easier to use when you are signing on your own. The model and routing did not change.",
   highlights: [
-    "The camera records at 640×480 / 15 fps / 480 kbps so a 30-second clip stays under Vercel’s upload limit. If a recording is still too large, the app says so instead of failing later.",
-    "Gemini video retries once with the other container type (webm ↔ mp4) when the first mime guess is wrong. Unknown magic bytes no longer block the fallback.",
-    "Several-signs reading pads more generously, drops wrist twitches, and uses slightly looser gates (or soft top-1 guesses) so a real webcam phrase can still become English. Isolated-sign gates stay 55% / 0.15 / 0.75.",
-    "If translation still fails, the error names one tip — pause between signs, or sign one short word — and does not blame Google.",
+    "An iPad app (it also runs on Apple silicon Macs) wraps the same studio. Safari can also install SignSpeak with Add to Home Screen on iPad or Add to Dock on any Mac.",
+    "Speech is unlocked when you tap Start signing, so iPad and Safari read the English aloud instead of staying silent. Cancelled speech no longer shows an error.",
+    "A 3-second countdown (on by default) gives you time to get your hands in frame. On a Mac, Space starts and stops signing.",
+    "This session lists every translation so far, each with its own replay button.",
+    "If iPadOS turns the camera off, for example when you switch apps, it comes back when you return. The screen stays awake while the camera is on.",
   ],
 } as const;

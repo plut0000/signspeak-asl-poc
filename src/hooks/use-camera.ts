@@ -10,6 +10,8 @@ export function useCamera() {
   const streamRef = useRef<MediaStream | null>(null);
   const [status, setStatus] = useState<CameraStatus>("idle");
   const [error, setError] = useState("");
+  /** The user granted the camera at least once on this page. */
+  const hadStreamRef = useRef(false);
 
   const attachStream = useCallback(async (stream: MediaStream) => {
     const video = videoRef.current;
@@ -49,7 +51,19 @@ export function useCamera() {
 
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = stream;
+      for (const track of stream.getVideoTracks()) {
+        // iPadOS ends the camera when the app is backgrounded, the cover is
+        // closed, or another app takes the camera. Say so instead of
+        // leaving a frozen preview.
+        track.addEventListener("ended", () => {
+          if (streamRef.current !== stream) return;
+          streamRef.current = null;
+          setStatus("idle");
+          setError("The camera turned off. Turn it back on to keep signing.");
+        });
+      }
       await attachStream(stream);
+      hadStreamRef.current = true;
       setStatus("ready");
     } catch (caught) {
       setStatus("denied");
@@ -64,6 +78,23 @@ export function useCamera() {
       videoRef.current.srcObject = null;
     }
   }, []);
+
+  useEffect(() => {
+    // Coming back to the page: restart a camera the system shut off, and
+    // resume a preview Safari paused while the tab or app was hidden.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const stream = streamRef.current;
+      const live = stream?.getVideoTracks().some((t) => t.readyState === "live");
+      if (stream && live) {
+        void videoRef.current?.play().catch(() => {});
+        return;
+      }
+      if (hadStreamRef.current) void start();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [start]);
 
   useEffect(() => {
     // Browser cameras must be requested after mount.

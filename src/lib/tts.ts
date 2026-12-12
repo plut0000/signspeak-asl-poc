@@ -9,12 +9,34 @@ export function pickEnglishVoice() {
     voices.find(
       (voice) =>
         voice.lang.toLowerCase().startsWith("en") &&
-        /google|samantha|daniel|natural|premium/i.test(voice.name),
+        /google|samantha|daniel|natural|premium|enhanced/i.test(voice.name),
     ) ??
     voices.find((voice) => voice.lang.toLowerCase().startsWith("en-us")) ??
     voices.find((voice) => voice.lang.toLowerCase().startsWith("en")) ??
     null
   );
+}
+
+let unlocked = false;
+
+/**
+ * iPadOS and Safari only let a page speak after speech has started inside a
+ * tap. The translation arrives after an async upload, outside that tap, so it
+ * would be dropped silently. Call this from the Start signing tap: a silent
+ * utterance unlocks speech for the rest of the page's life.
+ */
+export function unlockSpeech() {
+  if (unlocked || !speechSupported()) return;
+  unlocked = true;
+  try {
+    const primer = new SpeechSynthesisUtterance(" ");
+    primer.volume = 0;
+    primer.rate = 2;
+    window.speechSynthesis.speak(primer);
+    window.speechSynthesis.resume();
+  } catch {
+    unlocked = false;
+  }
 }
 
 export function speakEnglish(text: string) {
@@ -31,7 +53,14 @@ export function speakEnglish(text: string) {
 
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(utterance);
+  // Safari can leave the queue paused after cancel(); nudge it.
+  window.speechSynthesis.resume();
   return utterance;
+}
+
+/** cancel() fires these on the utterance it stops; they are not failures. */
+export function isBenignSpeechError(error: string | undefined) {
+  return error === "interrupted" || error === "canceled";
 }
 
 export function stopSpeaking() {
