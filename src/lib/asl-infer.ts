@@ -37,7 +37,8 @@ function getSession() {
   return sessionPromise;
 }
 
-export async function predictGloss(features: Float32Array): Promise<DedicatedPrediction> {
+/** Softmax over all classes, indexed by class id (see glossFromId). */
+export async function predictProbabilities(features: Float32Array): Promise<number[]> {
   if (features.length !== TARGET_LEN * FEAT_DIM) {
     throw new Error(
       `Dedicated model expected ${TARGET_LEN * FEAT_DIM} features, got ${features.length}.`,
@@ -48,8 +49,14 @@ export async function predictGloss(features: Float32Array): Promise<DedicatedPre
   const input = new Tensor("float32", features, [1, TARGET_LEN, FEAT_DIM]);
   const outputs = await session.run({ features: input });
   const first = Object.values(outputs)[0];
-  const logits = Array.from(first.data as Float32Array);
-  const probs = softmax(logits);
+  return softmax(Array.from(first.data as Float32Array));
+}
+
+export async function predictGloss(features: Float32Array): Promise<DedicatedPrediction> {
+  return predictionFromProbabilities(await predictProbabilities(features));
+}
+
+export function predictionFromProbabilities(probs: number[]): DedicatedPrediction {
   const ranked = probs
     .map((confidence, id) => {
       const gloss = glossFromId(id);

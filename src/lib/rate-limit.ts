@@ -39,3 +39,20 @@ function pruneInterpretSlots(now: number) {
     else hits.delete(ip);
   }
 }
+
+/** Lesson sign checks: landmarks only, cheap, and a learner retries often. */
+export const CHECK_RATE_LIMIT = 60;
+const checkHits = new Map<string, number[]>();
+
+export function takeCheckSlot(ip: string, now = Date.now()) {
+  const windowStart = now - INTERPRET_RATE_WINDOW_MS;
+  const stamps = (checkHits.get(ip) ?? []).filter((stamp) => stamp > windowStart);
+  if (stamps.length >= CHECK_RATE_LIMIT) {
+    checkHits.set(ip, stamps);
+    return false;
+  }
+  stamps.push(now);
+  checkHits.set(ip, stamps);
+  if (checkHits.size > 4_000) checkHits.clear();
+  return true;
+}

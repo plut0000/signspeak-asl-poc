@@ -1,6 +1,34 @@
-# SignSpeak — ASL to spoken English
+# SignSpeak — learn ASL with your camera
 
-A DECA EIP proof of concept. Someone signs a short phrase in American Sign
+A DECA EIP proof of concept. **v4.0 is a learning app:** bite-size ASL lessons
+where the camera checks every sign live, with hearts, XP, stars, a daily streak
+and confetti. The original translator is still there as **Free signing**
+(`/translate`).
+
+## Lessons (v4.0)
+
+- `/` is the lesson path: 3 units, 6 lessons, unlocked in order.
+- A lesson mixes *new sign* cards (how-to text, a tip, and a link to a video
+  dictionary), camera checks, quick "which sign is this?" quizzes, and ends with
+  a whole sentence. The first lesson (~3 min) starts with a hands-in-frame
+  warm-up and ends with **HELLO · NAME · WHAT** → "Hi! What's your name?".
+- **Checking.** Tap *Check my sign*, 3-2-1, sign, then drop your hands (or tap
+  *Done*). Only MediaPipe landmarks go to `/api/check-sign`, which grades them
+  against the sign the lesson asked for: *great* (model's top guess, ≥35%),
+  *good* (≥12%, or top 3 with ≥5%), otherwise *miss* with what it looked like.
+  Sentences are split at pauses and each sign must show up in order.
+- **Hearts:** 3 per lesson; a miss costs one. "Couldn't see your hands" never
+  does. Every camera step has a free **Skip** for bad lighting.
+- Progress (XP, stars, streak) is saved in `localStorage` on the device.
+- **Only signs the model knows are taught.** Of the suggested starter signs,
+  only HELLO and EAT are in the 200-sign vocabulary; THANK YOU, HELP, ME/I,
+  NEED, PLEASE, YES, NO and MORE are not, and fingerspelling is not either.
+  `npm run verify:lessons` fails if a lesson uses a sign outside the model.
+- Course content lives in `src/lib/course.ts`.
+
+## The translator
+
+Someone signs a short phrase in American Sign
 Language on camera. A dedicated 200-class BiLSTM reads isolated signs from
 MediaPipe landmarks; a longer clip is split at pauses so it can read several
 signs in a row. Gemini only turns those glosses into a clean English sentence
@@ -99,9 +127,11 @@ Optional model / routing checks (no webcam):
 npm run verify:model
 npm run verify:routing   # includes segmentation + several-signs routing
 npm run verify:skip-copy
+npm run verify:lessons   # course content, lesson grading, streak math
 npm run verify:gemini
 # with the app running:
 npm run verify:api
+npm run verify:check-api # lesson sign checks against the real model
 ```
 
 ## Run it on iPad or Mac
@@ -249,8 +279,12 @@ yellow mock banner appears and a sample sentence is returned.
 
 ## Project layout
 
-- `src/app/page.tsx` — landing
-- `src/app/demo/page.tsx` — camera studio
+- `src/app/page.tsx` — lesson path (home)
+- `src/app/lesson/[id]/page.tsx` + `src/components/lesson-player.tsx` — a lesson
+- `src/app/api/check-sign/route.ts` + `src/lib/sign-check.ts` — live lesson grading
+- `src/lib/course.ts` / `src/lib/progress.ts` — lessons, XP, streak
+- `src/app/about/page.tsx` — about / how the pipeline works
+- `src/app/translate/page.tsx` — free-signing translator (camera studio)
 - `src/app/api/interpret/route.ts` — dedicated ONNX path + Gemini fallback
 - `src/app/api/status/route.ts` — mock mode + dedicated model label
 - `src/lib/asl-preprocess.ts` / `asl-infer.ts` — landmark contract + ONNX

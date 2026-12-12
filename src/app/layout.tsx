@@ -20,11 +20,11 @@ const spectralSc = Spectral_SC({
 
 export const metadata: Metadata = {
   title: {
-    default: "SignSpeak — ASL to spoken English",
+    default: "SignSpeak — learn ASL with your camera",
     template: "%s · SignSpeak",
   },
   description:
-    "DECA EIP proof of concept that turns American Sign Language on camera into English text and spoken voice.",
+    "Bite-size American Sign Language lessons. Your camera checks every sign as you go.",
   applicationName: "SignSpeak",
   appleWebApp: {
     capable: true,

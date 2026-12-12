@@ -20,7 +20,7 @@ const config: CapacitorConfig = {
   webDir: "app-shell",
   backgroundColor: "#1d1b34",
   server: {
-    ...(serverUrl ? { url: `${serverUrl}/demo` } : {}),
+    ...(serverUrl ? { url: serverUrl } : {}),
     // The launcher can open whichever server the user types in. Over https
     // Capacitor then grants the camera without a second web prompt; the iOS
     // camera permission (Info.plist) still asks once.

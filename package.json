@@ -1,9 +1,9 @@
 {
   "name": "asl-english-poc",
-  "version": "3.2.0",
+  "version": "4.0.0",
   "private": true,
   "license": "MIT",
-  "description": "DECA EIP proof of concept: webcam ASL \u2192 BiLSTM gloss \u2192 Gemini English \u2192 browser speech.",
+  "description": "SignSpeak: bite-size ASL lessons where the camera checks each sign (MediaPipe landmarks \u2192 BiLSTM), plus a free-signing translator (Gemini English + browser speech).",
   "scripts": {
     "dev": "next dev --port 43127",
     "build": "next build",
@@ -15,8 +15,10 @@
     "verify:model": "node scripts/verify-bilstm.mjs",
     "verify:routing": "node scripts/verify-routing.mjs && node --experimental-strip-types --no-warnings --import ./scripts/src-alias.mjs scripts/verify-sign-sequence.ts",
     "verify:skip-copy": "node --experimental-strip-types --no-warnings --import ./scripts/src-alias.mjs scripts/verify-skip-copy.ts",
+    "verify:lessons": "node --experimental-strip-types --no-warnings --import ./scripts/src-alias.mjs scripts/verify-lessons.ts",
     "verify:gemini": "node --experimental-strip-types --no-warnings scripts/verify-gemini.ts",
-    "verify:api": "node scripts/test-interpret-api.mjs"
+    "verify:api": "node scripts/test-interpret-api.mjs",
+    "verify:check-api": "node scripts/test-check-sign-api.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.7.1",

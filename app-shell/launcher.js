@@ -28,7 +28,7 @@
   }
 
   function open(origin) {
-    location.replace(origin + "/demo");
+    location.replace(origin + "/");
   }
 
   var saved = normalize(localStorage.getItem(KEY));

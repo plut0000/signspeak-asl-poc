@@ -1,5 +1,6 @@
 "use client";
 
+import { StatsBar } from "@/components/lesson-path";
 import { SignSpeakMark } from "@/components/signspeak-mark";
 import { DEMO_VERSION } from "@/lib/patch-notes";
 import { cn } from "@/lib/utils";
@@ -7,8 +8,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const NAV = [
-  { href: "/", label: "Overview" },
-  { href: "/demo", label: "Camera demo" },
+  { href: "/", label: "Learn" },
+  { href: "/translate", label: "Translate" },
+  { href: "/about", label: "About" },
 ] as const;
 
 export function SiteHeader() {
@@ -43,9 +45,8 @@ export function SiteHeader() {
               </Link>
             );
           })}
-          <span className="ml-2 hidden text-sm text-mist tabular sm:inline">
-            v{DEMO_VERSION}
-          </span>
+          <StatsBar className="ml-2 hidden sm:flex" />
+          <span className="sr-only">Version {DEMO_VERSION}</span>
         </nav>
       </div>
     </header>

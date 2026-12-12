@@ -1,5 +1,33 @@
 # SignSpeak patch notes
 
+## Version 4.0 — Learn ASL with lessons
+
+SignSpeak is now a learning app. The home page is a lesson path; the old
+camera translator lives on as **Free signing** at `/translate` (`/demo`
+redirects there).
+
+**Lessons.** Three units, six lessons: *Say hi* (hello, name, what; fine,
+understand), *Everyday words* (want, eat; morning, night, work) and *Short
+sentences* (pain, hospital; finish). Each lesson mixes "new sign" cards,
+camera checks, quick quizzes and ends with a full sentence. The first lesson
+starts with a camera warm-up and ends with "Hi! What's your name?".
+
+**Live checks.** `/api/check-sign` grades landmarks only (no video upload)
+against the sign the lesson asked for. A sign passes if the model ranks it
+first with ≥35% (great), or ≥12% / top-3 with ≥5% (good). Sentences are
+split at pauses and each sign must appear in order. No hands in frame is
+"unclear", not a mistake.
+
+**Game layer.** 3 hearts per lesson, XP (half XP for a retry), 1–3 stars,
+a daily streak, confetti, and a free skip on every camera step. Progress is
+stored in localStorage on the device.
+
+**Why these signs.** Only signs in the model's 200-sign vocabulary can be
+checked. Of the first-lesson ideas (hello, thank you, help, me/I, need,
+please, yes, no, eat, more), only HELLO and EAT are in it, so the course uses
+other everyday signs the model knows. Fingerspelling is not in the model
+either, so the alphabet warm-up became a hands-in-frame warm-up.
+
 ## Version 3.2 — SignSpeak on iPad and Mac
 
 The dedicated model (v3.0.1, 200-class RL BiLSTM) and the routing gates did

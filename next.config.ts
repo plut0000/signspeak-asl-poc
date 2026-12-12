@@ -8,6 +8,14 @@ const nextConfig: NextConfig = {
       "./models/asl-citizen-bilstm200/**/*",
       "./node_modules/onnxruntime-node/**/*",
     ],
+    "/api/check-sign": [
+      "./models/asl-citizen-bilstm200/**/*",
+      "./node_modules/onnxruntime-node/**/*",
+    ],
+  },
+  async redirects() {
+    // The camera demo became the translator when lessons took over the home page.
+    return [{ source: "/demo", destination: "/translate", permanent: false }];
   },
   async headers() {
     return [

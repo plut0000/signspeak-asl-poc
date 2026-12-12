@@ -6,12 +6,12 @@ import { isMockMode } from "@/lib/gemini";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Camera demo — SignSpeak",
+  title: "Translate",
   description:
     "Record ASL on your webcam, get an English translation, and hear it spoken.",
 };
 
-export default function DemoPage() {
+export default function TranslatePage() {
   return (
     <div className="flex min-h-full flex-col">
       <SiteHeader />

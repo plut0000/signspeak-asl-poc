@@ -11,8 +11,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "SignSpeak — ASL to spoken English",
     short_name: "SignSpeak",
     description:
-      "Sign in American Sign Language on camera, read it in English, and hear it spoken.",
-    start_url: "/demo",
+      "Learn ASL in quick lessons. Your camera checks every sign.",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "any",
