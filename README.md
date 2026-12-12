@@ -136,6 +136,13 @@ npm run verify:check-api # lesson sign checks against the real model
 
 ## Run it on iPad or Mac
 
+**Native Swift app (offline):** `swift/SignSpeak.swiftpm` is a SwiftUI app
+playground with on-device Vision tracking and the sign model running in
+Swift. Open it in Xcode or Swift Playgrounds. See [swift/README.md](swift/README.md)
+for the Mac checklist. The section below is the web app wrapped in a
+Capacitor shell, which needs the Next.js server.
+
+
 SignSpeak is also an app. Recognition still runs on a SignSpeak server (the
 ONNX model and the Gemini key never ship inside the app), so first deploy the
 web app (Vercel works as-is) or run `npm run dev` on the Mac.

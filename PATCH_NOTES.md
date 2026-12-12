@@ -1,5 +1,16 @@
 # SignSpeak patch notes
 
+## Swift app (iPad / Mac, for the Swift Student Challenge)
+
+A native SwiftUI version of the lessons lives in `swift/SignSpeak.swiftpm`
+(an app playground, 3.2 MB). It runs fully offline: Apple Vision tracks the
+body and hands, and the 200-sign BiLSTM runs in Swift with Accelerate, using
+weights exported from the ONNX file. Same course, hearts, XP, streak, stars,
+confetti and skip on every camera step. With no camera it falls back to
+self-checked practice. The non-UI code is checked against the web pipeline
+(`cd swift && swift run -c release core-checks`); the SwiftUI part still
+needs its first build in Xcode. See `swift/README.md`.
+
 ## Version 4.0 — Learn ASL with lessons
 
 SignSpeak is now a learning app. The home page is a lesson path; the old
