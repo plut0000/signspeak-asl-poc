@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LandmarkOverlay } from "@/components/landmark-overlay";
 import { useCamera } from "@/hooks/use-camera";
+import { COUNTDOWN_SECONDS, useCountdownPref } from "@/hooks/use-countdown-pref";
+import { useWakeLock } from "@/hooks/use-wake-lock";
 import { useLandmarkTracker } from "@/hooks/use-landmark-tracker";
 import { useShowTracking } from "@/hooks/use-show-tracking";
 import { useSpeech } from "@/hooks/use-speech";
@@ -42,7 +44,23 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type SessionStatus = "idle" | "recording" | "processing" | "done" | "error";
+type SessionStatus =
+  | "idle"
+  | "countdown"
+  | "recording"
+  | "processing"
+  | "done"
+  | "error";
+
+/** One translated clip, kept for this visit so a conversation can be replayed. */
+type HistoryEntry = {
+  id: number;
+  english: string;
+  glosses: string[];
+  source: "dedicated" | "gemini" | "mock";
+};
+
+const HISTORY_LIMIT = 8;
 
 export function SignStudio({ mode }: { mode: AppMode }) {
   const { videoRef, streamRef, status: cameraStatus, error: cameraError, start } =
@@ -52,7 +70,9 @@ export function SignStudio({ mode }: { mode: AppMode }) {
     error: speechError,
     speak,
     stop: stopSpeech,
+    unlock: unlockSpeech,
   } = useSpeech();
+  const { countdown, toggleCountdown } = useCountdownPref();
   const {
     status: trackerStatus,
     lowHandCoverage,
@@ -69,12 +89,16 @@ export function SignStudio({ mode }: { mode: AppMode }) {
   const startedAtRef = useRef(0);
   const autoStopRef = useRef<number | null>(null);
   const tickRef = useRef<number | null>(null);
+  const countdownRef = useRef<number | null>(null);
+  const historyIdRef = useRef(0);
 
   const abortRef = useRef<AbortController | null>(null);
   const replayVideoRef = useRef<HTMLVideoElement | null>(null);
   const replayUrlRef = useRef("");
 
   const [secondsLeft, setSecondsLeft] = useState(RECORD_SECONDS);
+  const [countLeft, setCountLeft] = useState(0);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [session, setSession] = useState<SessionStatus>("idle");
   const [result, setResult] = useState<InterpretSuccess | null>(null);
   const [error, setError] = useState("");
@@ -90,8 +114,10 @@ export function SignStudio({ mode }: { mode: AppMode }) {
   const clearTimers = useCallback(() => {
     if (autoStopRef.current) window.clearTimeout(autoStopRef.current);
     if (tickRef.current) window.clearInterval(tickRef.current);
+    if (countdownRef.current) window.clearInterval(countdownRef.current);
     autoStopRef.current = null;
     tickRef.current = null;
+    countdownRef.current = null;
   }, []);
 
   const clearReplay = useCallback(() => {
@@ -193,6 +219,24 @@ export function SignStudio({ mode }: { mode: AppMode }) {
         setResult(payload);
         setSession("done");
         speak(payload.english);
+        historyIdRef.current += 1;
+        const entry: HistoryEntry = {
+          id: historyIdRef.current,
+          english: payload.english,
+          glosses: (payload.glosses && payload.glosses.length > 0
+            ? payload.glosses.map((g) => g.glossLabel || g.gloss)
+            : payload.glossLabel || payload.gloss
+              ? [payload.glossLabel || payload.gloss || ""]
+              : []
+          ).filter(Boolean),
+          source:
+            payload.source === "dedicated"
+              ? "dedicated"
+              : payload.mock
+                ? "mock"
+                : "gemini",
+        };
+        setHistory((current) => [entry, ...current].slice(0, HISTORY_LIMIT));
       } catch (caught) {
         if (caught instanceof DOMException && caught.name === "AbortError") {
           return;
@@ -213,17 +257,13 @@ export function SignStudio({ mode }: { mode: AppMode }) {
     }
   }, [clearTimers]);
 
-  const startRecording = useCallback(() => {
+  const beginRecording = useCallback(() => {
     const stream = streamRef.current;
     if (!stream || cameraStatus !== "ready") return;
     if (typeof MediaRecorder === "undefined") {
       setSession("error");
       setError("This browser cannot record video. Try Chrome or Edge on desktop.");
       return;
-    }
-
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.resume();
     }
 
     const mimeType = pickRecorderMimeType();
@@ -310,6 +350,48 @@ export function SignStudio({ mode }: { mode: AppMode }) {
     videoRef,
   ]);
 
+  const cancelCountdown = useCallback(() => {
+    clearTimers();
+    setCountLeft(0);
+    setSession((current) => (current === "countdown" ? "idle" : current));
+  }, [clearTimers]);
+
+  /** Start button / Sign again / Space: optional count-in, then record. */
+  const startRecording = useCallback(() => {
+    if (!streamRef.current || cameraStatus !== "ready") return;
+    // Must run inside the tap: iPadOS and Safari only allow speech that
+    // began in a user gesture, and the English arrives after an upload.
+    unlockSpeech();
+    if (!countdown) {
+      beginRecording();
+      return;
+    }
+    resetOutput();
+    clearTimers();
+    setSession("countdown");
+    setCountLeft(COUNTDOWN_SECONDS);
+    let left = COUNTDOWN_SECONDS;
+    countdownRef.current = window.setInterval(() => {
+      left -= 1;
+      if (left > 0) {
+        setCountLeft(left);
+        return;
+      }
+      if (countdownRef.current) window.clearInterval(countdownRef.current);
+      countdownRef.current = null;
+      setCountLeft(0);
+      beginRecording();
+    }, 1000);
+  }, [
+    beginRecording,
+    cameraStatus,
+    clearTimers,
+    countdown,
+    resetOutput,
+    streamRef,
+    unlockSpeech,
+  ]);
+
   useEffect(() => {
     if (cameraStatus !== "ready") return;
     let cancelled = false;
@@ -332,8 +414,46 @@ export function SignStudio({ mode }: { mode: AppMode }) {
     };
   }, [clearTimers, stopLandmarks]);
 
-  const busy = session === "recording" || session === "processing";
+  const busy =
+    session === "recording" ||
+    session === "processing" ||
+    session === "countdown";
   const recording = session === "recording";
+  const counting = session === "countdown";
+
+  useWakeLock(cameraStatus === "ready");
+
+  // Mac keyboard: Space starts or stops signing, Escape cancels the count-in.
+  const keyActionRef = useRef({ startRecording, stopRecording, cancelCountdown, session });
+  useEffect(() => {
+    keyActionRef.current = { startRecording, stopRecording, cancelCountdown, session };
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.closest(
+          "input, textarea, select, button, a, summary, video, [role=switch], [contenteditable=true]",
+        )
+      ) {
+        return;
+      }
+      const actions = keyActionRef.current;
+      if (event.key === "Escape" && actions.session === "countdown") {
+        event.preventDefault();
+        actions.cancelCountdown();
+        return;
+      }
+      if (event.key !== " ") return;
+      event.preventDefault();
+      if (actions.session === "recording") actions.stopRecording();
+      else if (actions.session === "countdown") actions.cancelCountdown();
+      else if (actions.session !== "processing") actions.startRecording();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const cameraReady = cameraStatus === "ready";
   const signSequence =
     result?.glosses && result.glosses.length > 1 ? result.glosses : null;
@@ -351,12 +471,13 @@ export function SignStudio({ mode }: { mode: AppMode }) {
         {/* On short laptop screens, shrink the camera so Start signing stays above the fold. */}
         <section
           aria-label="Camera"
-          className="min-w-0 space-y-4 lg:max-w-[max(28rem,calc((100svh-23.5rem)*4/3))]"
+          className="min-w-0 space-y-4 lg:max-w-[max(30rem,calc((100svh-21rem)*4/3))]"
         >
           <div
             className={cn(
               "relative overflow-hidden rounded-[1.25rem] bg-black ring-1 ring-rule transition-shadow motion-reduce:transition-none",
               recording && "ring-[3px] ring-record",
+              counting && "ring-[3px] ring-signal",
             )}
           >
             <video
@@ -399,6 +520,23 @@ export function SignStudio({ mode }: { mode: AppMode }) {
                 )}
               </div>
             ) : null}
+            {counting ? (
+              <div
+                className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-backdrop/35"
+                role="status"
+                aria-live="assertive"
+              >
+                <span
+                  key={countLeft}
+                  className="countdown-number text-[7rem] leading-none font-extrabold text-chalk tabular drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)] sm:text-[9rem]"
+                >
+                  {countLeft}
+                </span>
+                <span className="rounded-full bg-backdrop/85 px-4 py-1.5 text-sm font-bold text-chalk">
+                  Get your hands in frame
+                </span>
+              </div>
+            ) : null}
             {recording && lowHandCoverage ? (
               <p
                 className="pointer-events-none absolute inset-x-3 bottom-3 z-20 mx-auto w-fit rounded-full bg-backdrop/90 px-4 py-2 text-center font-bold text-chalk ring-1 ring-signal/60"
@@ -437,19 +575,31 @@ export function SignStudio({ mode }: { mode: AppMode }) {
                 "h-12 min-w-44 flex-1 rounded-full px-6 text-base font-bold sm:flex-none",
                 recording &&
                   "bg-record text-backdrop hover:bg-record/85 focus-visible:ring-record/50",
+                counting &&
+                  "bg-panel-raised text-chalk hover:bg-panel-raised/80",
               )}
-              onClick={recording ? stopRecording : startRecording}
-              disabled={!recording && (!cameraReady || busy)}
+              onClick={
+                recording
+                  ? stopRecording
+                  : counting
+                    ? cancelCountdown
+                    : startRecording
+              }
+              disabled={!recording && !counting && (!cameraReady || busy)}
             >
               {recording ? (
                 <span className="size-3 rounded-[3px] bg-backdrop" aria-hidden="true" />
-              ) : (
+              ) : counting ? null : (
                 <span
                   className="size-3 rounded-full bg-record ring-2 ring-backdrop/80"
                   aria-hidden="true"
                 />
               )}
-              {recording ? "Stop signing" : "Start signing"}
+              {recording
+                ? "Stop signing"
+                : counting
+                  ? `Cancel (${countLeft})`
+                  : "Start signing"}
             </Button>
             <Button
               size="lg"
@@ -461,11 +611,19 @@ export function SignStudio({ mode }: { mode: AppMode }) {
               <RotateCcw data-icon="inline-start" aria-hidden="true" />
               Clear
             </Button>
-            <TrackingSwitch
-              on={showTracking}
-              onToggle={toggleShowTracking}
-              className="ml-auto"
-            />
+            <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
+              <PrefSwitch
+                label="Countdown"
+                on={countdown}
+                onToggle={toggleCountdown}
+                disabled={busy}
+              />
+              <PrefSwitch
+                label="Show tracking"
+                on={showTracking}
+                onToggle={toggleShowTracking}
+              />
+            </div>
           </div>
 
           <div className="space-y-2 border-t border-rule pt-4 text-sm leading-6 text-mist">
@@ -477,6 +635,13 @@ export function SignStudio({ mode }: { mode: AppMode }) {
               The preview is mirrored, like a mirror. The tracking overlay uses
               the same MediaPipe landmarks as the dedicated model and is not
               saved into the clip.
+            </p>
+            <p className="hidden [@media(hover:hover)_and_(pointer:fine)]:block">
+              Keyboard: press{" "}
+              <kbd className="rounded-md border border-rule bg-panel px-1.5 py-0.5 font-sans text-xs font-bold text-chalk">
+                Space
+              </kbd>{" "}
+              to start or stop signing.
             </p>
           </div>
         </section>
@@ -516,14 +681,12 @@ export function SignStudio({ mode }: { mode: AppMode }) {
                 <div className="space-y-0.5">
                   <p className="font-bold text-chalk">Mock translation is on</p>
                   <p className="text-sm leading-6 text-mist">
-                    No Gemini API key is configured. A confident dedicated-model
-                    gloss still becomes dictionary English; the Gemini video path
-                    returns a sample sentence. Add{" "}
+                    No Gemini key: confident signs get dictionary English,
+                    everything else returns a sample sentence. Add{" "}
                     <code className="rounded bg-backdrop/70 px-1 py-0.5 font-mono text-xs text-chalk">
                       GEMINI_API_KEY
                     </code>{" "}
-                    in <span className="font-bold text-chalk">.env.local</span>{" "}
-                    for live ASL interpretation.
+                    on the server for live translation.
                   </p>
                 </div>
               </div>
@@ -711,6 +874,15 @@ export function SignStudio({ mode }: { mode: AppMode }) {
               </ul>
             </div>
           )}
+
+          {history.length > 0 ? (
+            <SessionHistory
+              entries={history}
+              onSpeak={speak}
+              onClear={() => setHistory([])}
+              speaking={speaking}
+            />
+          ) : null}
         </section>
     </div>
   );
@@ -822,13 +994,17 @@ function TrackerState({
   return <span>Hand tracking starts with the camera</span>;
 }
 
-function TrackingSwitch({
+function PrefSwitch({
+  label,
   on,
   onToggle,
+  disabled,
   className,
 }: {
+  label: string;
   on: boolean;
   onToggle: () => void;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -837,12 +1013,13 @@ function TrackingSwitch({
       role="switch"
       aria-checked={on}
       onClick={onToggle}
+      disabled={disabled}
       className={cn(
-        "inline-flex items-center gap-2.5 rounded-full py-1.5 pr-1 text-sm font-bold text-mist hover:text-chalk",
+        "inline-flex min-h-11 items-center gap-2.5 rounded-full py-1.5 pr-1 text-sm font-bold text-mist hover:text-chalk disabled:opacity-50",
         className,
       )}
     >
-      Show tracking
+      {label}
       <span
         className={cn(
           "relative h-6 w-10 rounded-full transition-colors motion-reduce:transition-none",
@@ -941,5 +1118,63 @@ function ClipTimeline({
         <span className="pl-2">Several signs, with a pause after each</span>
       </div>
     </div>
+  );
+}
+
+/** Translations from this visit, newest first, each with its own replay. */
+function SessionHistory({
+  entries,
+  onSpeak,
+  onClear,
+  speaking,
+}: {
+  entries: HistoryEntry[];
+  onSpeak: (text: string) => void;
+  onClear: () => void;
+  speaking: boolean;
+}) {
+  return (
+    <section aria-labelledby="history-heading" className="space-y-2">
+      <div className="flex items-center justify-between gap-4 px-1">
+        <h3 id="history-heading" className="text-sm font-bold text-mist">
+          This session
+        </h3>
+        <button
+          type="button"
+          onClick={onClear}
+          className="min-h-11 rounded-full px-2 text-sm text-mist hover:text-chalk"
+        >
+          Clear list
+        </button>
+      </div>
+      <ol className="divide-y divide-rule overflow-hidden rounded-[0.875rem] bg-panel/60 ring-1 ring-rule">
+        {entries.map((entry) => (
+          <li key={entry.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-bold text-chalk">{entry.english}</p>
+              <p className="truncate text-sm text-mist">
+                {entry.glosses.length > 0 ? (
+                  <span className="gloss">{entry.glosses.join(" · ")}</span>
+                ) : entry.source === "mock" ? (
+                  "Mock sample"
+                ) : (
+                  "Gemini video"
+                )}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0 rounded-full text-signal hover:text-signal"
+              onClick={() => onSpeak(entry.english)}
+              disabled={speaking}
+              aria-label={`Speak: ${entry.english}`}
+            >
+              <Volume2 aria-hidden="true" />
+            </Button>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

@@ -1,14 +1,14 @@
-export const DEMO_VERSION = "3.1.1";
+export const DEMO_VERSION = "4.0.0";
 
 export const PATCH_NOTES = {
   version: DEMO_VERSION,
-  title: "What's new in v3.1.1",
+  title: "What's new in v4.0",
   summary:
-    "Longer webcam clips now stay small enough to reach Gemini video, and a few signs in a row are less likely to be thrown away for one soft piece. One-word clips are unchanged.",
+    "SignSpeak is now a place to learn ASL. Short lessons teach a few signs at a time, and your camera checks each one as you go. The translator is still here as Free signing.",
   highlights: [
-    "The camera records at 640×480 / 15 fps / 480 kbps so a 30-second clip stays under Vercel’s upload limit. If a recording is still too large, the app says so instead of failing later.",
-    "Gemini video retries once with the other container type (webm ↔ mp4) when the first mime guess is wrong. Unknown magic bytes no longer block the fallback.",
-    "Several-signs reading pads more generously, drops wrist twitches, and uses slightly looser gates (or soft top-1 guesses) so a real webcam phrase can still become English. Isolated-sign gates stay 55% / 0.15 / 0.75.",
-    "If translation still fails, the error names one tip — pause between signs, or sign one short word — and does not blame Google.",
+    "Six lessons in three units, from your first hello to short sentences like “Hi! What's your name?”. The first lesson takes about 3 minutes.",
+    "Every sign is checked live from hand tracking, with clear feedback: nailed it, close, or what it looked like instead.",
+    "Hearts, XP, stars, a daily streak and confetti. Progress stays on your device.",
+    "Bad lighting? Skip any sign for free. If the camera can't see your hands, you don't lose a heart.",
   ],
 } as const;

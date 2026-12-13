@@ -1,11 +1,18 @@
 "use client";
 
-import { speakEnglish, speechSupported, stopSpeaking } from "@/lib/tts";
-import { useCallback, useEffect, useState } from "react";
+import {
+  isBenignSpeechError,
+  speakEnglish,
+  speechSupported,
+  stopSpeaking,
+  unlockSpeech,
+} from "@/lib/tts";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useSpeech() {
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState("");
+  const currentRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   useEffect(() => {
     if (!speechSupported()) return;
@@ -26,11 +33,22 @@ export function useSpeech() {
     setError("");
     try {
       const utterance = speakEnglish(text);
+      currentRef.current = utterance;
       setSpeaking(true);
-      utterance.onend = () => setSpeaking(false);
-      utterance.onerror = () => {
+      // Only the latest utterance owns the speaking flag; a cancelled one
+      // must not flip it off (or report an error) after its replacement starts.
+      utterance.onend = () => {
+        if (currentRef.current === utterance) setSpeaking(false);
+      };
+      utterance.onerror = (event) => {
+        if (currentRef.current !== utterance) return;
         setSpeaking(false);
-        setError("The browser could not play speech. Try the Replay button.");
+        if (isBenignSpeechError(event.error)) return;
+        setError(
+          event.error === "not-allowed"
+            ? "Speech was blocked until you tap the page. Tap Replay voice."
+            : "The browser could not play speech. Try the Replay button.",
+        );
       };
     } catch (caught) {
       setSpeaking(false);
@@ -43,9 +61,10 @@ export function useSpeech() {
   }, []);
 
   const stop = useCallback(() => {
+    currentRef.current = null;
     stopSpeaking();
     setSpeaking(false);
   }, []);
 
-  return { speaking, error, speak, stop };
+  return { speaking, error, speak, stop, unlock: unlockSpeech };
 }

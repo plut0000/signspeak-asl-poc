@@ -64,8 +64,8 @@ assert(
   "inference should load from the versioned dedicated model dir",
 );
 assert(
-  patchNotes.includes('DEMO_VERSION = "3.1.1"'),
-  "demo version should be 3.1.1",
+  patchNotes.includes('DEMO_VERSION = "4.0.0"'),
+  "demo version should be 4.0.0",
 );
 assert(
   citizen.includes('DEDICATED_MODEL_VERSION = "3.0.1"'),

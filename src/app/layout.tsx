@@ -20,16 +20,25 @@ const spectralSc = Spectral_SC({
 
 export const metadata: Metadata = {
   title: {
-    default: "SignSpeak — ASL to spoken English",
+    default: "SignSpeak — learn ASL with your camera",
     template: "%s · SignSpeak",
   },
   description:
-    "DECA EIP proof of concept that turns American Sign Language on camera into English text and spoken voice.",
+    "Bite-size American Sign Language lessons. Your camera checks every sign as you go.",
+  applicationName: "SignSpeak",
+  appleWebApp: {
+    capable: true,
+    title: "SignSpeak",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   themeColor: "#1d1b34",
   colorScheme: "dark",
+  // Draw under the iPad status bar / home indicator; padding uses safe areas.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,6 +1,34 @@
-# SignSpeak — ASL to spoken English
+# SignSpeak — learn ASL with your camera
 
-A DECA EIP proof of concept. Someone signs a short phrase in American Sign
+A DECA EIP proof of concept. **v4.0 is a learning app:** bite-size ASL lessons
+where the camera checks every sign live, with hearts, XP, stars, a daily streak
+and confetti. The original translator is still there as **Free signing**
+(`/translate`).
+
+## Lessons (v4.0)
+
+- `/` is the lesson path: 3 units, 6 lessons, unlocked in order.
+- A lesson mixes *new sign* cards (how-to text, a tip, and a link to a video
+  dictionary), camera checks, quick "which sign is this?" quizzes, and ends with
+  a whole sentence. The first lesson (~3 min) starts with a hands-in-frame
+  warm-up and ends with **HELLO · NAME · WHAT** → "Hi! What's your name?".
+- **Checking.** Tap *Check my sign*, 3-2-1, sign, then drop your hands (or tap
+  *Done*). Only MediaPipe landmarks go to `/api/check-sign`, which grades them
+  against the sign the lesson asked for: *great* (model's top guess, ≥35%),
+  *good* (≥12%, or top 3 with ≥5%), otherwise *miss* with what it looked like.
+  Sentences are split at pauses and each sign must show up in order.
+- **Hearts:** 3 per lesson; a miss costs one. "Couldn't see your hands" never
+  does. Every camera step has a free **Skip** for bad lighting.
+- Progress (XP, stars, streak) is saved in `localStorage` on the device.
+- **Only signs the model knows are taught.** Of the suggested starter signs,
+  only HELLO and EAT are in the 200-sign vocabulary; THANK YOU, HELP, ME/I,
+  NEED, PLEASE, YES, NO and MORE are not, and fingerspelling is not either.
+  `npm run verify:lessons` fails if a lesson uses a sign outside the model.
+- Course content lives in `src/lib/course.ts`.
+
+## The translator
+
+Someone signs a short phrase in American Sign
 Language on camera. A dedicated 200-class BiLSTM reads isolated signs from
 MediaPipe landmarks; a longer clip is split at pauses so it can read several
 signs in a row. Gemini only turns those glosses into a clean English sentence
@@ -99,10 +127,58 @@ Optional model / routing checks (no webcam):
 npm run verify:model
 npm run verify:routing   # includes segmentation + several-signs routing
 npm run verify:skip-copy
+npm run verify:lessons   # course content, lesson grading, streak math
 npm run verify:gemini
 # with the app running:
 npm run verify:api
+npm run verify:check-api # lesson sign checks against the real model
 ```
+
+## Run it on iPad or Mac
+
+**Native Swift app (offline):** `swift/SignSpeak.swiftpm` is a SwiftUI app
+playground with on-device Vision tracking and the sign model running in
+Swift. Open it in Xcode or Swift Playgrounds. See [swift/README.md](swift/README.md)
+for the Mac checklist. The section below is the web app wrapped in a
+Capacitor shell, which needs the Next.js server.
+
+
+SignSpeak is also an app. Recognition still runs on a SignSpeak server (the
+ONNX model and the Gemini key never ship inside the app), so first deploy the
+web app (Vercel works as-is) or run `npm run dev` on the Mac.
+
+**Quickest: install from Safari.** Open the server's `/demo` page in Safari,
+then use Share → **Add to Home Screen** on iPad or File → **Add to Dock** on a
+Mac (works on Intel Macs too). It opens full screen, straight to the camera.
+
+**Native app (Xcode, iPad + Apple silicon Mac).**
+
+```bash
+npm install
+npm run ios:sync      # copies the launcher and config into ios/
+npm run ios:open      # opens ios/App/App.xcodeproj in Xcode
+```
+
+In Xcode, pick your team under *Signing & Capabilities*, then run on an iPad,
+the iPad simulator, or **My Mac (Designed for iPad)**. On first launch the app
+asks for the server address and remembers it (use `localhost:43127` with
+`npm run dev` on the same Mac; the simulator has no camera, the Mac does).
+To change it later, tap **Change server** in the app's footer.
+
+To ship a build that always opens one server, bake the address in:
+
+```bash
+SIGNSPEAK_SERVER_URL=https://your-signspeak.vercel.app npm run ios:sync
+```
+
+Notes:
+
+- iPad apps need an `https` server, except `localhost` on the same Mac. A
+  plain `http://192.168…` address will not get camera access.
+- The camera permission text lives in `ios/App/App/Info.plist`.
+- `npm run icons` re-renders the app, PWA and launch-screen images from
+  `assets/app-icon.svg` (needs Playwright's Chromium).
+- Debug the web view from Safari → Develop → your iPad / Mac.
 
 ## Add a free Gemini API key
 
@@ -210,8 +286,12 @@ yellow mock banner appears and a sample sentence is returned.
 
 ## Project layout
 
-- `src/app/page.tsx` — landing
-- `src/app/demo/page.tsx` — camera studio
+- `src/app/page.tsx` — lesson path (home)
+- `src/app/lesson/[id]/page.tsx` + `src/components/lesson-player.tsx` — a lesson
+- `src/app/api/check-sign/route.ts` + `src/lib/sign-check.ts` — live lesson grading
+- `src/lib/course.ts` / `src/lib/progress.ts` — lessons, XP, streak
+- `src/app/about/page.tsx` — about / how the pipeline works
+- `src/app/translate/page.tsx` — free-signing translator (camera studio)
 - `src/app/api/interpret/route.ts` — dedicated ONNX path + Gemini fallback
 - `src/app/api/status/route.ts` — mock mode + dedicated model label
 - `src/lib/asl-preprocess.ts` / `asl-infer.ts` — landmark contract + ONNX
@@ -223,6 +303,10 @@ yellow mock banner appears and a sample sentence is returned.
 - `models/asl-citizen-bilstm100/` — earlier 100-class v2.1.3 RL weights (reference)
 - `models/asl-citizen-bilstm50/` — earlier 50-class v2.1.2 RL weights (reference)
 - `models/asl-citizen-bilstm20/` — earlier 20-class v2.1 RL weights (reference)
+- `ios/` — Xcode project for the iPad / Mac app (Capacitor 8)
+- `app-shell/` — the app's bundled launcher and offline page
+- `capacitor.config.ts` — app id, server URL, navigation rules
+- `src/app/manifest.ts` — installable web app (Add to Home Screen / Dock)
 - `PATCH_NOTES.md` — judge-facing notes (also shown on the landing and demo pages)
 
 No auth, no database, no paid text-to-speech. Browser Web Speech API handles
