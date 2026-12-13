@@ -45,6 +45,21 @@ struct Lesson: Identifiable {
     let blurb: String
     let minutes: Int
     let steps: [LessonStep]
+
+    /// Signs this lesson introduces or reviews, in order of first use.
+    var signs: [String] {
+        var seen: [String] = []
+        for step in steps {
+            let used: [String]
+            switch step {
+            case .learn(let g), .sign(let g, _): used = [g]
+            case .sentence(let g, _): used = g
+            default: used = []
+            }
+            for g in used where !seen.contains(g) { seen.append(g) }
+        }
+        return seen
+    }
 }
 
 enum UnitColor { case signal, trace, berry }
@@ -107,7 +122,7 @@ enum Course {
 
     static let units: [CourseUnit] = [
         CourseUnit(id: "hi", title: "Say hi", blurb: "Greetings and your very first sentence.", color: .signal, lessons: [
-            Lesson(id: "hi-1", title: "Hello there", blurb: "hello · name · what", minutes: 3, steps: [
+            Lesson(id: "hi-1", title: "Hello there", blurb: "Greet someone and ask their name.", minutes: 3, steps: [
                 .warmup,
                 .learn("HELLO"), .sign("HELLO"),
                 .learn("NAME"), .sign("NAME"),
@@ -116,7 +131,7 @@ enum Course {
                 .quiz("HELLO", others: ["NAME", "WHAT1"]),
                 .sentence(["HELLO", "NAME", "WHAT1"], english: "Hi! What's your name?"),
             ]),
-            Lesson(id: "hi-2", title: "All good", blurb: "fine · understand", minutes: 3, steps: [
+            Lesson(id: "hi-2", title: "All good", blurb: "Say how you are and that you follow.", minutes: 3, steps: [
                 .sign("HELLO", review: true),
                 .learn("FINE1"), .sign("FINE1"),
                 .learn("UNDERSTAND"), .sign("UNDERSTAND"),
@@ -126,14 +141,14 @@ enum Course {
             ]),
         ]),
         CourseUnit(id: "everyday", title: "Everyday words", blurb: "Food, time of day and work.", color: .trace, lessons: [
-            Lesson(id: "everyday-1", title: "Snack time", blurb: "want · eat", minutes: 3, steps: [
+            Lesson(id: "everyday-1", title: "Snack time", blurb: "Ask for food.", minutes: 3, steps: [
                 .learn("WANT1"), .sign("WANT1"),
                 .learn("EAT1"), .sign("EAT1"),
                 .quiz("EAT1", others: ["WANT1", "FINE1"]),
                 .quiz("WANT1", others: ["EAT1", "NAME"]),
                 .sentence(["WANT1", "EAT1"], english: "I want to eat."),
             ]),
-            Lesson(id: "everyday-2", title: "Day and night", blurb: "morning · night · work", minutes: 4, steps: [
+            Lesson(id: "everyday-2", title: "Day and night", blurb: "Talk about your day.", minutes: 4, steps: [
                 .learn("MORNING"), .sign("MORNING"),
                 .learn("NIGHT1"), .sign("NIGHT1"),
                 .quiz("NIGHT1", others: ["MORNING", "WORK"]),
@@ -143,13 +158,13 @@ enum Course {
             ]),
         ]),
         CourseUnit(id: "sentences", title: "Short sentences", blurb: "Put it all together.", color: .berry, lessons: [
-            Lesson(id: "sentences-1", title: "Not feeling great", blurb: "pain · hospital", minutes: 3, steps: [
+            Lesson(id: "sentences-1", title: "Not feeling great", blurb: "Say you are hurt and need help.", minutes: 3, steps: [
                 .learn("PAIN"), .sign("PAIN"),
                 .learn("HOSPITAL1"), .sign("HOSPITAL1"),
                 .quiz("HOSPITAL1", others: ["PAIN", "WORK"]),
                 .sentence(["PAIN", "HOSPITAL1"], english: "I'm hurt. I need a hospital."),
             ]),
-            Lesson(id: "sentences-2", title: "All done", blurb: "finish · review", minutes: 4, steps: [
+            Lesson(id: "sentences-2", title: "All done", blurb: "Say something is done, then review.", minutes: 4, steps: [
                 .learn("FINISH"), .sign("FINISH"),
                 .quiz("FINISH", others: ["WORK", "UNDERSTAND"]),
                 .sentence(["WORK", "FINISH"], english: "Work's done!"),

@@ -25,6 +25,14 @@ swift/
 - **No camera:** in the Simulator, with no camera, or with camera access off, the camera steps turn into self-checked practice ("I signed it"), so the whole lesson can still be finished.
 - **The judge demo is lesson 1, "Hello there":** a camera warm-up, hello, name and what, two quizzes, then the sentence *"Hi! What's your name?"* (HELLO NAME WHAT). It takes about 3 minutes.
 
+### Design
+
+- **Native look:** Apple's own system surfaces and controls (capsule buttons, materials, `ContentUnavailableView`), in both light and Dark Mode.
+- **One accent:** a blue taken from the Deaf flag. Green and red only mean right and wrong.
+- **Signs as glosses:** every sign is written as an ASL gloss in capitals (HELLO, NAME, WHAT), set in Apple's New York serif, the way ASL is written down. A sentence step shows the gloss line in ASL word order, with each sign marked as it's graded.
+- **Lesson path:** each unit is a route of lessons joined by a line. Done lessons are filled in, and the next one is highlighted.
+- **Progress in a lesson:** one segment per step, and three heart icons.
+
 ### How a sign is checked (all on device)
 
 1. AVFoundation front camera, 640×480, un-mirrored, rotated upright.
@@ -63,7 +71,7 @@ The brief asked for the model converted to Core ML. I didn't do that. Converting
    - If correct signs keep failing, first flip `rightHandGoesInFirstSlot` in `Core/PoseMapping.swift` and try again. Which hand goes in which slot is the most likely mismatch.
    - If they still fail, lower `greatMinProb`, `passMinProb` and `passRankedMinProb` a little in `Core/SignCheck.swift`.
    - Check that a wrong sign (wave randomly) still fails.
-8. **Time lesson 1 from a cold start;** it must fit in 3 minutes. Then check rotation, Dark Mode (the app is always dark), VoiceOver on the path and the lesson buttons, Reduce Motion (no confetti), and Return/Esc on a Mac keyboard.
+8. **Time lesson 1 from a cold start;** it must fit in 3 minutes. Then check rotation, light and Dark Mode (both are supported), VoiceOver on the path and the lesson buttons, Reduce Motion (no confetti), and Return/Esc on a Mac keyboard.
 9. **Airplane mode:** run the whole lesson offline.
 10. **Submit:**
     1. Quit Xcode.

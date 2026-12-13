@@ -9,10 +9,10 @@ struct ConfettiView: View {
         let x: Double, drift: Double, speed: Double, spin: Double, size: Double, delay: Double, color: Color
     }
 
-    private let pieces: [Piece] = (0..<120).map { _ in
+    private let pieces: [Piece] = (0..<90).map { _ in
         Piece(x: .random(in: 0...1), drift: .random(in: -0.25...0.25), speed: .random(in: 0.45...0.9),
               spin: .random(in: -8...8), size: .random(in: 6...12), delay: .random(in: 0...0.35),
-              color: [Theme.success, Theme.trace, Theme.berry, Theme.gold, Theme.flame, .white].randomElement()!)
+              color: [Theme.accent, Theme.teal, Theme.plum, Theme.xp, Theme.success].randomElement()!)
     }
 
     var body: some View {

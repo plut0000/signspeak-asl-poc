@@ -1,80 +1,89 @@
 import SwiftUI
 import UIKit
 
+/// SignSpeak's look: Apple's own system surfaces (light and dark), one blue
+/// accent taken from the Deaf flag, and signs set as ASL glosses in New York,
+/// the way ASL is written down.
 enum Theme {
-    static let background = Color(red: 0.06, green: 0.07, blue: 0.09)
-    static let card = Color(red: 0.11, green: 0.12, blue: 0.15)
-    static let cardRaised = Color(red: 0.16, green: 0.17, blue: 0.21)
-    static let line = Color.white.opacity(0.08)
-    static let muted = Color.white.opacity(0.62)
-    static let success = Color(red: 0.44, green: 0.85, blue: 0.29)
-    static let danger = Color(red: 0.97, green: 0.44, blue: 0.44)
-    static let flame = Color(red: 1.0, green: 0.62, blue: 0.2)
-    static let gold = Color(red: 1.0, green: 0.8, blue: 0.25)
-    static let signal = Color(red: 0.44, green: 0.85, blue: 0.29)
-    static let trace = Color(red: 0.22, green: 0.74, blue: 0.97)
-    static let berry = Color(red: 0.96, green: 0.45, blue: 0.71)
+    /// Deaf-flag blue.
+    static let accent = dynamic(light: 0x1F5EBF, dark: 0x6E9BFF)
+    static let teal = dynamic(light: 0x0E7C78, dark: 0x4FD1C5)
+    static let plum = dynamic(light: 0x7E3A96, dark: 0xC58AF0)
+    static let xp = dynamic(light: 0xB7791F, dark: 0xFFD166)
+
+    static let success = Color(.systemGreen)
+    static let danger = Color(.systemRed)
+    static let streak = Color(.systemOrange)
+
+    static let background = Color(.systemGroupedBackground)
+    static let surface = Color(.secondarySystemGroupedBackground)
+    static let fill = Color(.tertiarySystemFill)
+    static let line = Color(.separator)
 
     static func color(_ unit: UnitColor) -> Color {
         switch unit {
-        case .signal: return signal
-        case .trace: return trace
-        case .berry: return berry
+        case .signal: return accent
+        case .trace: return teal
+        case .berry: return plum
         }
     }
-}
 
-/// A chunky, tactile button: a solid face on a darker base that it presses into.
-struct ChunkyButtonStyle: ButtonStyle {
-    var color: Color = Theme.success
-    var textColor: Color = .black
-    var filled = true
-
-    func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed
-        configuration.label
-            .font(.headline.weight(.heavy))
-            .textCase(.uppercase)
-            .kerning(0.6)
-            .foregroundStyle(filled ? textColor : color)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .padding(.horizontal, 18)
-            .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(filled ? color : Theme.card)
-                    .overlay {
-                        if !filled {
-                            RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Theme.line, lineWidth: 2)
-                        }
-                    }
-            }
-            .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(filled ? color.blended(with: .black, 0.35) : Color.black.opacity(0.5))
-                    .offset(y: pressed ? 0 : 4)
-            }
-            .offset(y: pressed ? 4 : 0)
-            .animation(.spring(response: 0.18, dampingFraction: 0.7), value: pressed)
-            .contentShape(Rectangle())
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
     }
 }
 
-extension ButtonStyle where Self == ChunkyButtonStyle {
-    static var chunky: ChunkyButtonStyle { ChunkyButtonStyle() }
-    static func chunky(_ color: Color, text: Color = .black) -> ChunkyButtonStyle { ChunkyButtonStyle(color: color, textColor: text) }
-    static var chunkyQuiet: ChunkyButtonStyle { ChunkyButtonStyle(color: .white, filled: false) }
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
 }
 
-extension Color {
-    /// Simple sRGB blend that works on every OS version the app supports.
-    func blended(with other: Color, _ amount: Double) -> Color {
-        let a = UIColor(self), b = UIColor(other)
-        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
-        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
-        a.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
-        b.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
-        let t = CGFloat(amount)
-        return Color(red: Double(r1 + (r2 - r1) * t), green: Double(g1 + (g2 - g1) * t),
-                     blue: Double(b1 + (b2 - b1) * t), opacity: Double(a1 + (a2 - a1) * t))
+extension Font {
+    /// An ASL gloss (HELLO, WHAT): New York, set in capitals by convention.
+    static func gloss(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        .system(size: size, weight: weight, design: .serif)
+    }
+}
+
+/// How a sign is written in the app: its gloss in capitals, without the
+/// dataset's variant number (WHAT1 → WHAT).
+struct Gloss: View {
+    let sign: String
+    var size: CGFloat = 34
+    var weight: Font.Weight = .semibold
+
+    var body: some View {
+        Text(Course.sign(sign).word.uppercased())
+            .font(.gloss(size, weight: weight))
+            .tracking(size * 0.04)
+            .accessibilityLabel(Course.sign(sign).word)
+    }
+}
+
+extension View {
+    /// The one main action on a screen: a full-width capsule button.
+    func primaryAction(_ tint: Color = Theme.accent) -> some View {
+        self.buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(tint)
+    }
+
+    /// A secondary action next to the primary one.
+    func secondaryAction() -> some View {
+        self.buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .tint(.secondary)
+    }
+}
+
+/// Full-width label for action buttons.
+struct ActionLabel: View {
+    let title: String
+    var body: some View {
+        Text(title).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
     }
 }

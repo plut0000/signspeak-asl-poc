@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The lesson path: units, then lesson bubbles on a winding trail.
+/// The lesson path: each unit is a route of lessons joined by a line,
+/// like stops on a map. Done stops are filled, the next one is ringed.
 struct HomeView: View {
     @EnvironmentObject private var app: AppModel
     @State private var showAbout = false
@@ -9,62 +10,69 @@ struct HomeView: View {
         NavigationStack {
             ScrollViewReader { scroller in
                 ScrollView {
-                    VStack(spacing: 28) {
-                        intro
+                    VStack(alignment: .leading, spacing: 36) {
+                        header
                         ForEach(Course.units) { unit in
-                            UnitSection(unit: unit)
+                            UnitRoute(unit: unit)
                         }
-                        Text("Signs vary by region and signer. These are common ways to make them.")
+                        Text("Signs vary by region and signer. The app teaches one common way to make each.")
                             .font(.footnote)
-                            .foregroundStyle(Theme.muted)
-                            .multilineTextAlignment(.center)
-                            .padding(.bottom, 32)
+                            .foregroundStyle(.secondary)
+                            .padding(.bottom, 24)
                     }
-                    .frame(maxWidth: 640)
-                    .padding(.horizontal, 20)
+                    .frame(maxWidth: 600, alignment: .leading)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
                     .frame(maxWidth: .infinity)
                 }
                 .onAppear {
-                    if let id = app.progress.currentLessonId { scroller.scrollTo(id, anchor: .center) }
+                    if let id = app.progress.currentLessonId, !app.progress.completed.isEmpty {
+                        scroller.scrollTo(id, anchor: .center)
+                    }
                 }
             }
-            .background(Theme.background.ignoresSafeArea())
+            .background(Theme.background)
+            .navigationTitle("Learn ASL")
             .toolbar {
-                ToolbarItem(placement: .principal) { StatsBar() }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    StatsBar()
                     Button { showAbout = true } label: { Image(systemName: "info.circle") }
                         .accessibilityLabel("About SignSpeak")
                 }
             }
-            .toolbarBackground(Theme.background, for: .navigationBar)
-            .navigationBarTitleDisplayMode(.inline)
         }
+        .tint(Theme.accent)
         .fullScreenCover(item: $app.openLesson) { lesson in
             LessonView(lesson: lesson)
                 .environmentObject(app)
         }
-        .sheet(isPresented: $showAbout) { AboutView() }
+        .sheet(isPresented: $showAbout) { AboutView().environmentObject(app) }
     }
 
-    private var intro: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "hand.wave.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(Theme.success)
-                .padding(.top, 20)
-            Text("Learn to sign, one word at a time")
-                .font(.title.weight(.heavy))
-                .multilineTextAlignment(.center)
-            Text("Short ASL lessons. Your camera checks each sign right here on this device: no internet, nothing uploaded.")
-                .font(.body)
-                .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
-            if app.progress.completed.isEmpty {
-                Button("Start lesson 1") { app.openLesson = Course.allLessons.first }
-                    .buttonStyle(.chunky)
-                    .frame(maxWidth: 320)
-                    .padding(.top, 6)
+    @ViewBuilder
+    private var header: some View {
+        if let id = app.progress.currentLessonId, let lesson = Course.lesson(id) {
+            let fresh = app.progress.completed.isEmpty
+            VStack(alignment: .leading, spacing: 14) {
+                Text(fresh ? "Sign your first sentence in three minutes. Your camera checks each sign, right on this iPad."
+                           : "Up next: \(lesson.title).")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    ForEach(lesson.signs, id: \.self) { Gloss(sign: $0, size: 26) }
+                }
+                Button { app.openLesson = lesson } label: {
+                    ActionLabel(title: fresh ? "Start the first lesson" : "Continue")
+                }
+                .primaryAction()
+                .frame(maxWidth: 340)
+                .padding(.top, 4)
             }
+        } else {
+            Text("You've finished every lesson. Replay any of them to keep your streak going.")
+                .font(.title3)
+                .foregroundStyle(.secondary)
         }
     }
 }
@@ -73,98 +81,125 @@ struct StatsBar: View {
     @EnvironmentObject private var app: AppModel
 
     var body: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 14) {
             Label("\(app.streak)", systemImage: "flame.fill")
-                .foregroundStyle(app.progress.practicedToday(app.today) ? Theme.flame : Theme.muted)
-                .accessibilityLabel("\(app.streak) day streak")
-            Label("\(app.progress.xp) XP", systemImage: "star.fill")
-                .foregroundStyle(Theme.gold)
-                .accessibilityLabel("\(app.progress.xp) experience points")
+                .foregroundStyle(app.progress.practicedToday(app.today) ? Theme.streak : Color.secondary)
+                .accessibilityLabel(app.streak == 1 ? "1 day streak" : "\(app.streak) day streak")
+            Label("\(app.progress.xp)", systemImage: "star.fill")
+                .foregroundStyle(Theme.xp)
+                .accessibilityLabel("\(app.progress.xp) XP")
         }
-        .font(.headline.weight(.heavy).monospacedDigit())
+        .labelStyle(.titleAndIcon)
+        .font(.subheadline.weight(.semibold).monospacedDigit())
     }
 }
 
-private struct UnitSection: View {
-    @EnvironmentObject private var app: AppModel
+private struct UnitRoute: View {
     let unit: CourseUnit
 
     var body: some View {
-        VStack(spacing: 18) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(unit.title).font(.title2.weight(.heavy))
-                Text(unit.blurb).font(.subheadline).foregroundStyle(Color.black.opacity(0.7))
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(unit.title).font(.title2.weight(.bold))
+                Text(unit.blurb).font(.subheadline).foregroundStyle(.secondary)
             }
-            .foregroundStyle(Color.black)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .background(Theme.color(unit.color), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
+            .padding(.bottom, 14)
             ForEach(Array(unit.lessons.enumerated()), id: \.element.id) { index, lesson in
-                LessonBubble(lesson: lesson, color: Theme.color(unit.color))
-                    .offset(x: [0, 70, 0, -70][index % 4])
+                LessonStop(lesson: lesson, color: Theme.color(unit.color),
+                           isFirst: index == 0, isLast: index == unit.lessons.count - 1)
                     .id(lesson.id)
             }
         }
     }
 }
 
-private struct LessonBubble: View {
+private struct LessonStop: View {
     @EnvironmentObject private var app: AppModel
     let lesson: Lesson
     let color: Color
-    @State private var pulse = false
+    let isFirst: Bool
+    let isLast: Bool
+
+    private let node: CGFloat = 30
 
     var body: some View {
         let stars = app.progress.completed[lesson.id] ?? 0
+        let done = stars > 0
         let unlocked = app.progress.unlocked(lesson.id)
         let current = app.progress.currentLessonId == lesson.id
 
         Button {
-            if unlocked { app.openLesson = lesson }
+            app.openLesson = lesson
         } label: {
-            VStack(spacing: 8) {
-                ZStack {
-                    Circle()
-                        .fill(unlocked ? color.blended(with: .black, 0.35) : Theme.cardRaised.blended(with: .black, 0.4))
-                        .offset(y: 6)
-                    Circle()
-                        .fill(unlocked ? color : Theme.cardRaised)
-                    Image(systemName: stars > 0 ? "checkmark" : unlocked ? "hand.raised.fill" : "lock.fill")
-                        .font(.system(size: 30, weight: .heavy))
-                        .foregroundStyle(unlocked ? Color.black : Theme.muted)
-                    if current {
-                        Circle().stroke(color.opacity(0.5), lineWidth: 5)
-                            .scaleEffect(pulse ? 1.28 : 1.12)
-                            .opacity(pulse ? 0 : 1)
+            HStack(alignment: .top, spacing: 16) {
+                // The route: a line through every stop in the unit.
+                ZStack(alignment: .top) {
+                    VStack(spacing: 0) {
+                        Rectangle().fill(isFirst ? Color.clear : color.opacity(0.35)).frame(width: 3, height: 18)
+                        Rectangle().fill(isLast ? Color.clear : color.opacity(0.35)).frame(width: 3)
                     }
-                }
-                .frame(width: 84, height: 84)
-                Text(lesson.title).font(.headline)
-                    .foregroundStyle(unlocked ? Color.white : Theme.muted)
-                HStack(spacing: 3) {
-                    if stars > 0 {
-                        ForEach(0..<3, id: \.self) { i in
-                            Image(systemName: i < stars ? "star.fill" : "star")
-                                .foregroundStyle(i < stars ? Theme.gold : Theme.muted)
+                    ZStack {
+                        Circle().fill(done ? color : Theme.surface)
+                        Circle().strokeBorder(unlocked ? color : Theme.line, lineWidth: done ? 0 : 3)
+                        if done {
+                            Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
+                        } else if !unlocked {
+                            Image(systemName: "lock.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                         }
-                    } else {
-                        Text(current ? "\(lesson.blurb) · \(lesson.minutes) min" : lesson.blurb)
-                            .foregroundStyle(Theme.muted)
+                    }
+                    .frame(width: node, height: node)
+                    .padding(.top, 4)
+                    .background {
+                        if current { Circle().fill(color.opacity(0.18)).frame(width: node + 16, height: node + 16).padding(.top, 4) }
                     }
                 }
-                .font(.caption.weight(.semibold))
+                .frame(width: node + 16)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(lesson.title).font(.headline)
+                        Spacer(minLength: 8)
+                        if done {
+                            StarRow(stars: stars, size: 12)
+                        } else {
+                            Text("\(lesson.minutes) min").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(lesson.blurb).font(.subheadline).foregroundStyle(.secondary)
+                    HStack(spacing: 10) {
+                        ForEach(lesson.signs, id: \.self) { Gloss(sign: $0, size: 15) }
+                    }
+                    .foregroundStyle(unlocked ? color : Color.secondary)
+                }
+                .padding(.top, 8)
+                .padding(.bottom, 26)
             }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!unlocked)
+        .opacity(unlocked ? 1 : 0.6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(lesson.title). \(lesson.blurb). " + (unlocked ? (stars > 0 ? "\(stars) of 3 stars." : "Ready.") : "Locked. Finish the lessons before it first."))
+        .accessibilityLabel("\(lesson.title). \(lesson.blurb)")
+        .accessibilityValue(done ? "\(stars) of 3 stars" : unlocked ? "\(lesson.minutes) minutes" : "Locked until you finish the lesson before it")
         .accessibilityAddTraits(.isButton)
-        .onAppear {
-            guard current else { return }
-            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true }
+    }
+}
+
+struct StarRow: View {
+    let stars: Int
+    var size: CGFloat = 12
+
+    var body: some View {
+        HStack(spacing: size * 0.25) {
+            ForEach(0..<3, id: \.self) { i in
+                Image(systemName: i < stars ? "star.fill" : "star")
+                    .foregroundStyle(i < stars ? Theme.xp : Color.secondary.opacity(0.5))
+            }
         }
+        .font(.system(size: size, weight: .semibold))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(stars) of 3 stars")
     }
 }
 
@@ -177,26 +212,26 @@ struct AboutView: View {
         NavigationStack {
             List {
                 Section("How it works") {
-                    Text("Apple's Vision framework finds your body and hands in each camera frame. A small neural network (a two-layer BiLSTM) reads the motion and scores it against 200 ASL signs. It all runs on this device, with no internet connection.")
-                    Text("A lesson already knows which sign it asked for, so it only has to see that sign near the top of the model's guesses. If the camera can't see you well, you can always skip.")
+                    Text("Apple's Vision framework finds your body and hands in each camera frame. A small neural network reads the motion and scores it against 200 ASL signs. Everything runs on this device, offline.")
+                    Text("A lesson already knows which sign it asked for, so it passes when that sign is near the top of the model's guesses. If the camera can't see you well, skip the step.")
                 }
                 Section("Credits") {
-                    Text("Sign model trained on keypoints from the ASL Citizen dataset (Microsoft Research), a community-sourced collection of isolated ASL signs.")
+                    Text("The sign model was trained on keypoints from ASL Citizen (Microsoft Research), a community-sourced dataset of isolated ASL signs.")
                     Text("Built with SwiftUI, AVFoundation, Vision and Accelerate.")
                 }
-                Section("Good to know") {
-                    Text("This is a practice tool, not a replacement for Deaf teachers or the Deaf community. Signs vary by region and signer.")
+                Section {
+                    Text("SignSpeak is for practice. It doesn't replace learning from Deaf teachers and the Deaf community.")
                 }
                 Section {
-                    Button("Reset my progress", role: .destructive) { confirmReset = true }
+                    Button("Reset progress", role: .destructive) { confirmReset = true }
                 }
             }
             .navigationTitle("About SignSpeak")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
-            .confirmationDialog("Reset XP, stars and streak?", isPresented: $confirmReset, titleVisibility: .visible) {
-                Button("Reset", role: .destructive) { app.resetProgress() }
+            .confirmationDialog("Reset your XP, stars and streak?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("Reset progress", role: .destructive) { app.resetProgress() }
             }
         }
-        .preferredColorScheme(.dark)
     }
 }

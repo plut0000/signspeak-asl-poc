@@ -8,8 +8,7 @@ struct SignSpeakApp: App {
         WindowGroup {
             HomeView()
                 .environmentObject(app)
-                .preferredColorScheme(.dark)
-                .tint(Theme.success)
+                .tint(Theme.accent)
         }
     }
 }

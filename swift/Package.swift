@@ -11,7 +11,7 @@ let package = Package(
         .executableTarget(
             name: "core-checks",
             path: ".",
-            exclude: ["tools", "Checks/fixtures.json", "SignSpeak.swiftpm/Resources", "SignSpeak.swiftpm/App",
+            exclude: ["tools", "README.md", "Checks/fixtures.json", "SignSpeak.swiftpm/Resources", "SignSpeak.swiftpm/App",
                       "SignSpeak.swiftpm/Assets.xcassets", "SignSpeak.swiftpm/Package.swift"],
             sources: ["SignSpeak.swiftpm/Core", "Checks/main.swift"]
         ),

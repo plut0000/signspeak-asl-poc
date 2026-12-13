@@ -44,7 +44,7 @@ struct LessonView: View {
                 bottomBar
             }
         }
-        .background(Theme.background.ignoresSafeArea())
+        .background(Color(.systemBackground).ignoresSafeArea())
         .overlay {
             if finished { DoneOverlay(lesson: lesson, xp: xp, stars: Progress.stars(misses: misses, skips: skips), close: close) }
             if outOfHearts { OutOfHeartsOverlay(restart: restart, close: close) }
@@ -67,25 +67,23 @@ struct LessonView: View {
     // MARK: Layout
 
     private var topBar: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 18) {
             Button { confirmQuit = true } label: {
-                Image(systemName: "xmark").font(.title3.weight(.bold)).foregroundStyle(Theme.muted)
+                Image(systemName: "xmark")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, height: 34)
+                    .background(Theme.fill, in: Circle())
             }
             .accessibilityLabel("Quit lesson")
             .keyboardShortcut(.cancelAction)
-            ProgressView(value: Double(index), total: Double(lesson.steps.count))
-                .tint(Theme.success)
-                .scaleEffect(x: 1, y: 2.4)
-                .accessibilityLabel("Step \(index + 1) of \(lesson.steps.count)")
-            HStack(spacing: 4) {
-                Image(systemName: "heart.fill").foregroundStyle(Theme.danger)
-                Text("\(hearts)").font(.headline.weight(.heavy).monospacedDigit())
-            }
-            .modifier(Shake(amount: CGFloat(heartShake)))
-            .accessibilityLabel("\(hearts) hearts left")
+            StepTrack(count: lesson.steps.count, current: index)
+            HeartRow(hearts: hearts)
+                .modifier(Shake(amount: CGFloat(heartShake)))
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
@@ -94,9 +92,10 @@ struct LessonView: View {
             let layout = wide ? AnyLayout(HStackLayout(spacing: 24)) : AnyLayout(VStackLayout(spacing: 16))
             layout {
                 StepPrompt(step: step, feedback: feedback, practiceOnly: practiceOnly)
-                    .frame(maxWidth: wide ? 360 : .infinity, maxHeight: wide ? .infinity : nil)
+                    .frame(maxWidth: wide ? 380 : .infinity, maxHeight: wide ? .infinity : nil, alignment: .topLeading)
                 cameraPanel
             }
+            .padding(.top, 8)
         } else {
             ScrollView {
                 switch step {
@@ -109,7 +108,8 @@ struct LessonView: View {
                     EmptyView()
                 }
             }
-            .frame(maxWidth: 620)
+            .scrollIndicators(.hidden)
+            .frame(maxWidth: 600)
         }
     }
 
@@ -123,8 +123,9 @@ struct LessonView: View {
                                     warmupProgress: warmupProgress)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(borderColor, lineWidth: 4))
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(borderColor, lineWidth: 3))
+        .animation(.easeOut(duration: 0.2), value: feedback?.tone)
         .aspectRatio(3 / 4, contentMode: .fit)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: index) { await watchWarmup() }
@@ -134,8 +135,8 @@ struct LessonView: View {
         switch feedback?.tone {
         case .good: return Theme.success
         case .bad: return Theme.danger
-        case .neutral: return Theme.gold
-        case nil: return capture.phase == .recording ? Theme.danger : Theme.line
+        case .neutral: return Theme.streak
+        case nil: return capture.phase == .recording ? Theme.danger : .clear
         }
     }
 
@@ -152,53 +153,58 @@ struct LessonView: View {
     }
 
     private var actionBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             if step.usesCamera && !practiceOnly {
-                Button(skipTitle) { skipStep(countAsSkip: step != .warmup) }
-                    .buttonStyle(.chunkyQuiet)
-                    .frame(maxWidth: 220)
+                Button { skipStep(countAsSkip: step != .warmup) } label: { ActionLabel(title: skipTitle) }
+                    .secondaryAction()
+                    .frame(maxWidth: 240)
                     .disabled(capture.phase == .checking)
             }
             primaryButton
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-        .background(Theme.background)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .frame(maxWidth: 640)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
     }
 
     private var skipTitle: String {
-        step == .warmup ? "Skip warm-up" : "Can't sign now"
+        step == .warmup ? "Skip warm-up" : "Skip this sign"
     }
 
     @ViewBuilder
     private var primaryButton: some View {
         switch step {
         case .learn:
-            Button("Got it", action: advance).buttonStyle(.chunky).keyboardShortcut(.defaultAction)
+            Button(action: advance) { ActionLabel(title: "Continue") }
+                .primaryAction().keyboardShortcut(.defaultAction)
         case .quiz:
-            Button("Check", action: checkQuiz).buttonStyle(.chunky)
-                .disabled(quizChoice == nil).keyboardShortcut(.defaultAction)
+            Button(action: checkQuiz) { ActionLabel(title: "Check answer") }
+                .primaryAction().disabled(quizChoice == nil).keyboardShortcut(.defaultAction)
         case .warmup:
-            Button(practiceOnly ? "Continue" : "Waiting for both hands…", action: advance)
-                .buttonStyle(.chunky).disabled(!practiceOnly)
+            Button(action: advance) { ActionLabel(title: practiceOnly ? "Continue" : "Show both hands to continue") }
+                .primaryAction().disabled(!practiceOnly)
         case .sign, .sentence:
             if practiceOnly {
-                Button("I signed it", action: selfChecked).buttonStyle(.chunky).keyboardShortcut(.defaultAction)
+                Button(action: selfChecked) { ActionLabel(title: "I signed it") }
+                    .primaryAction().keyboardShortcut(.defaultAction)
             } else {
                 switch capture.phase {
                 case .idle:
-                    Button(app.model == nil ? "Loading the sign model…" : "Check my sign", action: startCheck)
-                        .buttonStyle(.chunky)
+                    Button(action: startCheck) { ActionLabel(title: app.model == nil ? "Loading the sign model…" : "Start signing") }
+                        .primaryAction()
                         .disabled(app.model == nil || tracker.status != .running)
                         .keyboardShortcut(.defaultAction)
                 case .countdown:
-                    Button("Cancel") { capture.cancel(tracker: tracker) }.buttonStyle(.chunkyQuiet)
+                    Button { capture.cancel(tracker: tracker) } label: { ActionLabel(title: "Cancel") }
+                        .secondaryAction()
                 case .recording:
-                    Button("I'm done", action: capture.finishEarly).buttonStyle(.chunky(Theme.danger, text: .white))
+                    Button(action: capture.finishEarly) { ActionLabel(title: "Done signing") }
+                        .primaryAction(Theme.danger)
                         .keyboardShortcut(.defaultAction)
                 case .checking:
-                    Button("Checking…") {}.buttonStyle(.chunky).disabled(true)
+                    Button {} label: { ActionLabel(title: "Checking…") }
+                        .primaryAction().disabled(true)
                 }
             }
         }
@@ -227,7 +233,7 @@ struct LessonView: View {
             if held >= 1.2 {
                 Haptics.success()
                 withAnimation(.spring) {
-                    feedback = Feedback(tone: .good, title: "You're all set!", detail: "We can see both hands. Let's learn some signs.", primaryTitle: "Let's go")
+                    feedback = Feedback(tone: .good, title: "Both hands in view", detail: "Keep this distance for the whole lesson.", primaryTitle: "Continue")
                 }
                 return
             }
@@ -257,7 +263,7 @@ struct LessonView: View {
         switch result {
         case .unclear(let message):
             Haptics.warning()
-            show(Feedback(tone: .neutral, title: "Hmm, we couldn't tell", detail: message + " No heart lost.",
+            show(Feedback(tone: .neutral, title: "Couldn't read that take", detail: message + " You didn't lose a heart.",
                           primaryTitle: "Try again", secondaryTitle: "Skip", retry: true))
         case .sign(let grade):
             if grade.verdict == .miss { missed(detail: missDetail(grade)) } else { passed(grades: [grade], great: grade.verdict == .great) }
@@ -267,22 +273,28 @@ struct LessonView: View {
             } else {
                 let firstMiss = grades.first { $0.verdict == .miss }
                 let word = firstMiss.map { Course.sign($0.target).word } ?? "one sign"
-                missed(detail: "Check \"\(word)\", then sign the whole sentence again, in order.", grades: grades)
+                missed(detail: "\(word.uppercased()) didn't come through. Sign the whole sentence again, in order.", grades: grades)
             }
         }
     }
 
     private func missDetail(_ grade: SignGrade) -> String {
-        let looked = Course.signs[grade.guess].map { "It looked more like \"\($0.word)\". " } ?? ""
-        return looked + "Check the tips and try again. Big, clear movements help."
+        let looked = Course.signs[grade.guess].map { "It looked more like \($0.word.uppercased()). " } ?? ""
+        return looked + "Reread how to make it, then try again with slower, bigger movements."
     }
 
     private func passed(grades: [SignGrade], great: Bool) {
         let earned = retrying ? step.xp / 2 : step.xp
         xp += earned
         Haptics.success()
-        show(Feedback(tone: .good, title: great ? ["Nailed it!", "Beautiful!", "Perfect!"].randomElement()! : "Nice, that works!",
-                      detail: retrying ? "+\(earned) XP (half XP on a retry)" : "+\(earned) XP",
+        let title: String
+        if case .sentence(let glosses, _) = step {
+            title = "You signed all \(glosses.count) in order"
+        } else {
+            title = great ? "Clear and correct" : "Correct"
+        }
+        show(Feedback(tone: .good, title: title,
+                      detail: retrying ? "+\(earned) XP. A retry earns half." : "+\(earned) XP",
                       primaryTitle: "Continue", grades: grades))
     }
 
@@ -296,7 +308,7 @@ struct LessonView: View {
 
     private func selfChecked() {
         xp += step.xp
-        show(Feedback(tone: .good, title: "Nice practice!", detail: "Not checked without a camera. +\(step.xp) XP", primaryTitle: "Continue"))
+        show(Feedback(tone: .good, title: "Practiced", detail: "+\(step.xp) XP. Without a camera, this sign wasn't checked.", primaryTitle: "Continue"))
     }
 
     private func checkQuiz() {
@@ -304,13 +316,13 @@ struct LessonView: View {
         if choice == gloss {
             xp += step.xp
             Haptics.success()
-            show(Feedback(tone: .good, title: "Correct!", detail: "+\(step.xp) XP", primaryTitle: "Continue"))
+            show(Feedback(tone: .good, title: "Correct", detail: "+\(step.xp) XP", primaryTitle: "Continue"))
         } else {
             misses += 1
             loseHeart()
             guard hearts > 0 else { return }
-            show(Feedback(tone: .bad, title: "Not this time",
-                          detail: "That one was \"\(Course.sign(gloss).word)\".", primaryTitle: "Continue"))
+            show(Feedback(tone: .bad, title: "Not quite",
+                          detail: "That description is \(Course.sign(gloss).word.uppercased()).", primaryTitle: "Continue"))
         }
     }
 
@@ -378,7 +390,7 @@ struct LessonView: View {
 
 /// What the bottom sheet says after a check.
 struct Feedback {
-    enum Tone { case good, bad, neutral }
+    enum Tone: Equatable { case good, bad, neutral }
     var tone: Tone
     var title: String
     var detail: String
@@ -412,5 +424,41 @@ extension String {
     /// Deterministic across launches (Swift's hashValue is randomly seeded).
     var hashValueStable: Int {
         unicodeScalars.reduce(5381) { ($0 &* 33) &+ Int($1.value) }
+    }
+}
+
+/// One segment per step, so the length of the lesson is visible up front.
+struct StepTrack: View {
+    let count: Int
+    let current: Int
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<count, id: \.self) { i in
+                Capsule()
+                    .fill(i < current ? Theme.accent : i == current ? Theme.accent.opacity(0.35) : Theme.fill)
+                    .frame(height: 6)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: current)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Step \(min(current + 1, count)) of \(count)")
+    }
+}
+
+struct HeartRow: View {
+    let hearts: Int
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<Course.heartsPerLesson, id: \.self) { i in
+                Image(systemName: i < hearts ? "heart.fill" : "heart")
+                    .foregroundStyle(i < hearts ? Theme.danger : Color.secondary.opacity(0.4))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+        }
+        .font(.system(size: 17, weight: .semibold))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(hearts == 1 ? "1 heart left" : "\(hearts) hearts left")
     }
 }
